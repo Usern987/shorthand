@@ -79,15 +79,20 @@ export function fitTranscript(text: string, max = 48000): string {
 }
 
 export function decodeEntities(value: string): string {
-  return value
-    .replace(/<[^>]+>/g, "")
-    .replace(/&/g, "&")
-    .replace(/</g, "<")
-    .replace(/>/g, ">")
-    .replace(/"/g, '"')
-    .replace(/&#39;|'/g, "'")
-    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)));
+  let text = value;
+  for (let pass = 0; pass < 2; pass++) {
+    const next = text
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;|&#39;/g, "'")
+      .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+      .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)));
+    if (next === text) break;
+    text = next;
+  }
+  return text.replace(/<[^>]+>/g, "");
 }
 
 export function parseCaptionBody(body: string): Cue[] {
@@ -139,11 +144,11 @@ function parseVtt(body: string): Cue[] {
     const timing = lines.find((line) => line.includes("-->"));
     if (!timing) continue;
     const start = vttTime(timing.split("-->")[0] ?? "");
-    const text = lines
-      .filter((line) => !line.includes("-->") && !/^\d+$/.test(line))
-      .join(" ")
-      .replace(/<[^>]+>/g, "")
-      .trim();
+    const text = decodeEntities(
+      lines
+        .filter((line) => !line.includes("-->") && !/^\d+$/.test(line))
+        .join(" "),
+    ).trim();
     if (text) cues.push({ start, text });
   }
   return cues;
